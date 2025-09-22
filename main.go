@@ -7,7 +7,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"os/signal"
 	"strconv"
@@ -27,8 +26,7 @@ type Stats struct {
 }
 
 const (
-	miB           = int64(1024 * 1024) // Для диска
-	megabit       = int64(1_000_000)   // Для сети (бит)
+	miB           = int64(1024 * 1024)
 	loadThresh    = 30.0
 	memPctThresh  = 80.0
 	diskPctThresh = 90.0
@@ -48,7 +46,6 @@ func main() {
 
 	client := &http.Client{Timeout: timeout}
 
-	// Корректное завершение по Ctrl+C
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
@@ -68,14 +65,12 @@ func main() {
 			}
 			return
 		}
-		// Успех — сброс
 		errorStreak = 0
 		reportedForThisStreak = false
 
 		checkAndPrint(stats)
 	}
 
-	// Немедленный опрос при старте
 	pollOnce()
 
 	for {
@@ -182,18 +177,15 @@ func parseInt64(s string) (int64, error) {
 }
 
 func checkAndPrint(st Stats) {
-	// Load Average
 	if st.Load > loadThresh {
 		fmt.Println("Load Average is too high: " + strconv.FormatFloat(st.Load, 'f', -1, 64))
 	}
 
-	// Memory usage
 	memPct := percent(st.MemUsed, st.MemTotal)
 	if memPct > memPctThresh {
-		fmt.Printf("Memory usage too high: %d%%\n", int(math.Round(memPct)))
+		fmt.Printf("Memory usage too high: %d%%\n", int(memPct))
 	}
 
-	// Disk usage
 	diskPct := percent(st.DiskUsed, st.DiskTotal)
 	if diskPct > diskPctThresh {
 		freeMB := (st.DiskTotal - st.DiskUsed) / miB
@@ -203,15 +195,14 @@ func checkAndPrint(st Stats) {
 		fmt.Printf("Free disk space is too low: %d Mb left\n", freeMB)
 	}
 
-	// Network usage
 	netPct := percent(st.NetUsedBps, st.NetTotalBps)
 	if netPct > netPctThresh {
 		availBps := st.NetTotalBps - st.NetUsedBps
 		if availBps < 0 {
 			availBps = 0
 		}
-		availMbit := (availBps * 8) / megabit
-		fmt.Printf("Network bandwidth usage high: %d Mbit/s available\n", availMbit)
+		availM := availBps / 1_000_000
+		fmt.Printf("Network bandwidth usage high: %d Mbit/s available\n", availM)
 	}
 }
 
